@@ -65,14 +65,14 @@
       transform: scale(0.94) rotate(2deg);
     }
 
-    /* ticket.jpg의 흰 배경이 파스텔 배경에 자연스럽게 녹아들도록 multiply 적용 */
+    /* 하늘색 하트 SVG 티켓 스타일 */
     .ticket-img {
       width: 100%;
       height: 100%;
       max-width: 120px;
       max-height: 100px;
-      object-fit: contain;
-      mix-blend-mode: multiply;
+      display: block;
+      filter: drop-shadow(0 4px 8px rgba(155, 203, 232, 0.35));
       pointer-events: none;
     }
 
@@ -123,11 +123,10 @@
       transform-origin: top right;
     }
 
-    .tear-half img {
+    .tear-half svg {
       width: 100%;
       height: 100%;
-      object-fit: contain;
-      mix-blend-mode: multiply;
+      filter: drop-shadow(0 8px 16px rgba(155, 203, 232, 0.38));
     }
 
     /* 개봉 시 위/아래로 갈라지는 애니메이션 */
@@ -280,9 +279,9 @@
         <div class="tear-half tear-half-top">
           <img src="ticket.jpg" alt="치이카와 티켓 상단" />
         </div>
-        <div class="tear-half tear-half-bottom">
-          <img src="ticket.jpg" alt="치이카와 티켓 하단" />
-        </div>
+        <!-- 하늘색 하트 SVG 상단/하단 분할 이미지 -->
+        <div class="tear-half tear-half-top" id="tear-heart-top"></div>
+        <div class="tear-half tear-half-bottom" id="tear-heart-bottom"></div>
 
         <!-- 절취선 영역 -->
         <div class="tear-line-zone" id="tear-line-zone">
@@ -320,6 +319,49 @@
     const STORAGE_KEY = 'chiikawa_kuji_jpg_v1';
     const TOTAL_TICKETS = 20;
 
+    // 부드러운 파스텔 하늘색 하트 인라인 SVG 생성기
+    function createHeartSVG(className = 'ticket-img', suffix = 'board') {
+      const gradId = `heartGrad-${suffix}`;
+      return `
+        <svg class="${className}" viewBox="0 0 120 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gradId}" x1="20%" y1="10%" x2="80%" y2="95%">
+              <stop offset="0%" stop-color="#F2FAFF" />
+              <stop offset="50%" stop-color="#D4EEFF" />
+              <stop offset="100%" stop-color="#BCE2FF" />
+            </linearGradient>
+          </defs>
+          <!-- 메인 하트 모양 -->
+          <path
+            d="M60 98 C57 95 10 66 10 34 C10 15 25 6 40 6 C50 6 56 12 60 20 C64 12 70 6 80 6 C95 6 110 15 110 34 C110 66 63 95 60 98 Z"
+            fill="url(#${gradId})"
+            stroke="#9BCBE8"
+            stroke-width="3.5"
+            stroke-linejoin="round"
+          />
+          <!-- 왼쪽 상단 하얀 윤기 하이라이트 -->
+          <path
+            d="M24 31 C24 22 31 16 40 16"
+            fill="none"
+            stroke="#FFFFFF"
+            stroke-width="5"
+            stroke-linecap="round"
+            opacity="0.9"
+          />
+          <circle cx="48" cy="18" r="2.6" fill="#FFFFFF" opacity="0.88" />
+          <!-- 오른쪽 하단 은은한 파스텔 반사광 -->
+          <path
+            d="M93 48 C88 61 77 73 66 82"
+            fill="none"
+            stroke="#F7FCFF"
+            stroke-width="3"
+            stroke-linecap="round"
+            opacity="0.7"
+          />
+        </svg>
+      `;
+    }
+
     const PRIZES = {
       A: { label: 'A상', name: '치이카와 인형', img: 'a.png', emoji: '🧸', count: 1, badgeClass: 'rank-A' },
       B: { label: 'B상', name: '스타벅스 아이스아메리카노', img: 'b.png', emoji: '☕', count: 1, badgeClass: 'rank-B' },
@@ -340,6 +382,8 @@
     const tearModal = document.getElementById('tear-modal');
     const tearStage = document.getElementById('tear-stage');
     const tearLineZone = document.getElementById('tear-line-zone');
+    const tearHeartTop = document.getElementById('tear-heart-top');
+    const tearHeartBottom = document.getElementById('tear-heart-bottom');
     const resultRankBadge = document.getElementById('result-rank-badge');
     const resultImgBox = document.getElementById('result-img-box');
     const resultPrizeName = document.getElementById('result-prize-name');
@@ -423,7 +467,7 @@
           const cfg = PRIZES[ticket.rank];
           btn.innerHTML = `
             ${numBadge}
-            <img src="ticket.jpg" alt="${ticket.id}번 개봉됨" class="ticket-img" />
+            ${createHeartSVG('ticket-img', `open-${ticket.id}`)}
             <span class="absolute inset-0 flex items-center justify-center z-20">
               <span class="font-jua text-xs sm:text-sm px-2.5 py-0.5 rounded-full border shadow-sm ${cfg.badgeClass}">${cfg.label}</span>
             </span>
@@ -431,7 +475,7 @@
         } else {
           btn.innerHTML = `
             ${numBadge}
-            <img src="ticket.jpg" alt="${ticket.id}번 티켓" class="ticket-img" />
+            ${createHeartSVG('ticket-img', `closed-${ticket.id}`)}
           `;
           btn.addEventListener('click', () => openModal(idx));
         }
@@ -601,6 +645,9 @@
     }
 
     window.onload = () => {
+      // 개봉 모달의 상/하단 분할 하늘색 하트 SVG 초기화
+      tearHeartTop.innerHTML = createHeartSVG('', 'modal-top');
+      tearHeartBottom.innerHTML = createHeartSVG('', 'modal-bottom');
       loadState();
       render();
     };
