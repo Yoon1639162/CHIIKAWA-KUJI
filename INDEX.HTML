@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>치이카와 자체쿠지</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Gowun Dodum -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-title: 'Jua', sans-serif;
+      --font-body: 'Gowun Dodum', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: var(--font-body);
+      /* 연한 하늘색(#DDF2FD)과 흰끼 섞인 연두색(#E8F8E5) 파스텔 그라데이션 */
+      background: linear-gradient(135deg, #DDF2FD 0%, #E3F6F1 50%, #E8F8E5 100%);
+      color: #334155;
+    }
+
+    .font-jua {
+      font-family: var(--font-title);
+    }
+
+    /* 쿠지 티켓: 네모난 테두리, 흰 배경, 그림자 없이 이미지 자체가 티켓 */
+    .kuji-ticket {
+      position: relative;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      outline: none;
+    }
+
+    .kuji-ticket:hover:not(.opened) {
+      transform: scale(1.08) rotate(-3deg);
+    }
+
+    .kuji-ticket:active:not(.opened) {
+      transform: scale(0.94) rotate(2deg);
+    }
+
+    /* ticket.jpg의 흰 배경이 파스텔 배경에 자연스럽게 녹아들도록 multiply 적용 */
+    .ticket-img {
+      width: 100%;
+      height: 100%;
+      max-width: 120px;
+      max-height: 100px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .kuji-ticket.opened {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .kuji-ticket.opened .ticket-img {
+      opacity: 0.35;
+      filter: grayscale(100%);
+    }
+
+    /* 등급 배지 색상 */
+    .rank-A { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); color: #9f1239; border-color: #fda4af; }
+    .rank-B { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); color: #1e3a8a; border-color: #93c5fd; }
+    .rank-C { background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%); color: #14532d; border-color: #86efac; }
+    .rank-D { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); color: #9a3412; border-color: #fdba74; }
+
+    /* 티켓 개봉 모달 무대 (네모 박스 없이 ticket.jpg 자체를 반으로 가름) */
+    .tear-stage {
+      position: relative;
+      width: 300px;
+      max-width: 86vw;
+      height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tear-half {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+      pointer-events: none;
+    }
+
+    .tear-half-top {
+      clip-path: inset(0 0 50% 0);
+      transform-origin: bottom left;
+    }
+
+    .tear-half-bottom {
+      clip-path: inset(50% 0 0 0);
+      transform-origin: top right;
+    }
+
+    .tear-half img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+    }
+
+    /* 개봉 시 위/아래로 갈라지는 애니메이션 */
+    .tear-stage.torn .tear-half-top {
+      transform: translate(-110%, -35%) rotate(-20deg);
+      opacity: 0;
+    }
+
+    .tear-stage.torn .tear-half-bottom {
+      transform: translate(110%, 35%) rotate(20deg);
+      opacity: 0;
+    }
+
+    /* 점선 절취선 영역 */
+    .tear-line-zone {
+      position: absolute;
+      top: 50%;
+      left: -8px;
+      right: -8px;
+      height: 44px;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 20;
+    }
+
+    .tear-line-dashed {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 3px dashed #ec4899;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .tear-stage.torn .tear-line-zone {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .tear-hint-pill {
+      position: relative;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #f472b6;
+      color: #db2777;
+      padding: 5px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-family: var(--font-title);
+      box-shadow: 0 4px 10px rgba(244, 114, 182, 0.3);
+      animation: pulseHint 1.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    /* 당첨 결과 카드 */
+    .result-card {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 3px solid #ffffff;
+      border-radius: 28px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(14, 116, 144, 0.15);
+      opacity: 0;
+      transform: scale(0.75);
+      pointer-events: none;
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+      z-index: 10;
+    }
+
+    .tear-stage.torn .result-card {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+      transition-delay: 0.25s;
+    }
+
+    /* 컨페티 캔버스 */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2.5 sm:p-4">
+
+  <!-- 컨페티 캔버스 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- 상단 헤더 -->
+  <header class="w-full max-w-4xl bg-white/75 backdrop-blur-md border-2 border-white rounded-3xl px-3.5 py-2 sm:px-5 sm:py-2.5 shadow-sm flex flex-col gap-2 shrink-0 z-10">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xl sm:text-2xl">🎀</span>
+        <h1 class="font-jua text-lg sm:text-2xl text-sky-600 tracking-wide leading-none">
+          치이카와 자체쿠지
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-xs sm:text-sm font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
+          남음 <span id="remaining-total" class="font-jua text-pink-500">20</span>/20
+        </span>
+        <button id="reset-btn" class="font-jua text-xs sm:text-sm px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-green-100 to-sky-100 border border-green-200 text-emerald-700 hover:brightness-95 active:scale-95 transition">
+          초기화
+        </button>
+      </div>
+    </div>
+
+    <!-- 남은 수량 배지 -->
+    <div id="status-badges" class="grid grid-cols-4 gap-1.5 sm:gap-2"></div>
+  </header>
+
+  <!-- 메인 티켓 그리드 (PC 5x4, 모바일 4x5) -->
+  <main class="w-full max-w-4xl flex-1 min-h-0 flex items-center justify-center py-2 z-10">
+    <div id="kuji-grid" class="w-full h-full max-h-[600px] grid grid-cols-4 grid-rows-5 sm:grid-cols-5 sm:grid-rows-4 gap-1.5 sm:gap-3 place-items-center"></div>
+  </main>
+
+  <!-- 티켓 개봉 모달 -->
+  <div id="tear-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-sky-900/35 backdrop-blur-sm p-4">
+    <div class="flex flex-col items-center gap-4">
+      <div class="tear-stage" id="tear-stage">
+        <!-- 당첨 결과 카드 -->
+        <div class="result-card" id="result-card">
+          <div id="result-rank-badge" class="font-jua text-2xl px-5 py-0.5 rounded-full border-2 shadow-sm mb-2">
+            A상
+          </div>
+          <div id="result-img-box" class="w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center my-1"></div>
+          <p id="result-prize-name" class="font-jua text-lg sm:text-xl text-sky-700 text-center mt-1"></p>
+        </div>
+
+        <!-- ticket.jpg 상단/하단 분할 이미지 -->
+        <div class="tear-half tear-half-top">
+          <img src="ticket.jpg" alt="치이카와 티켓 상단" />
+        </div>
+        <div class="tear-half tear-half-bottom">
+          <img src="ticket.jpg" alt="치이카와 티켓 하단" />
+        </div>
+
+        <!-- 절취선 영역 -->
+        <div class="tear-line-zone" id="tear-line-zone">
+          <div class="tear-line-dashed"></div>
+          <div class="tear-hint-pill">✂️ 여기를 드래그 / 클릭!</div>
+        </div>
+      </div>
+
+      <!-- 모달 버튼 -->
+      <div class="flex items-center gap-3">
+        <button id="confirm-btn" class="hidden font-jua px-8 py-2.5 rounded-full bg-white border-2 border-sky-300 text-sky-600 hover:bg-sky-50 active:scale-95 transition shadow-md text-base">
+          확인
+        </button>
+        <button id="cancel-btn" class="font-jua px-6 py-2 rounded-full bg-white/85 border border-slate-300 text-slate-500 hover:bg-white active:scale-95 transition text-sm">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 초기화 확인 모달 -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-sky-900/35 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl border-4 border-sky-100 p-6 max-w-xs w-full text-center shadow-xl">
+      <div class="text-3xl mb-2">🔄</div>
+      <h2 class="font-jua text-xl text-sky-700 mb-2">복권을 초기화할까요?</h2>
+      <p class="text-sm text-slate-500 mb-5">모든 개봉 기록이 지워지고<br />20장이 새로 섞입니다.</p>
+      <div class="flex items-center gap-2.5">
+        <button id="reset-cancel-btn" class="font-jua flex-1 py-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">취소</button>
+        <button id="reset-confirm-btn" class="font-jua flex-1 py-2 rounded-full bg-gradient-to-r from-sky-300 to-green-200 text-sky-900 hover:brightness-95 transition">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'chiikawa_kuji_jpg_v1';
+    const TOTAL_TICKETS = 20;
+
+    const PRIZES = {
+      A: { label: 'A상', name: '치이카와 인형', img: 'a.png', emoji: '🧸', count: 1, badgeClass: 'rank-A' },
+      B: { label: 'B상', name: '스타벅스 아이스아메리카노', img: 'b.png', emoji: '☕', count: 1, badgeClass: 'rank-B' },
+      C: { label: 'C상', name: '배스킨라빈스 싱글레귤러', img: 'c.png', emoji: '🍦', count: 2, badgeClass: 'rank-C' },
+      D: { label: 'D상', name: '달달구리', img: 'd.png', emoji: '🍬', count: 16, badgeClass: 'rank-D' }
+    };
+
+    let tickets = [];
+    let activeIndex = null;
+    let isTorn = false;
+    let isDragging = false;
+    let dragStartX = 0;
+
+    // DOM 요소
+    const statusBadgesEl = document.getElementById('status-badges');
+    const remainingTotalEl = document.getElementById('remaining-total');
+    const kujiGridEl = document.getElementById('kuji-grid');
+    const tearModal = document.getElementById('tear-modal');
+    const tearStage = document.getElementById('tear-stage');
+    const tearLineZone = document.getElementById('tear-line-zone');
+    const resultRankBadge = document.getElementById('result-rank-badge');
+    const resultImgBox = document.getElementById('result-img-box');
+    const resultPrizeName = document.getElementById('result-prize-name');
+    const confirmBtn = document.getElementById('confirm-btn');
+    const cancelBtn = document.getElementById('cancel-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const resetModal = document.getElementById('reset-modal');
+    const resetCancelBtn = document.getElementById('reset-cancel-btn');
+    const resetConfirmBtn = document.getElementById('reset-confirm-btn');
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function createPool() {
+      const pool = [];
+      Object.keys(PRIZES).forEach(rank => {
+        for (let i = 0; i < PRIZES[rank].count; i++) {
+          pool.push(rank);
+        }
+      });
+      return shuffle(pool).map((rank, i) => ({
+        id: i + 1,
+        rank,
+        opened: false
+      }));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(saved) && saved.length === TOTAL_TICKETS) {
+          tickets = saved;
+          return;
+        }
+      } catch (e) {}
+      tickets = createPool();
+      saveState();
+    }
+
+    function render() {
+      const remaining = tickets.filter(t => !t.opened).length;
+      remainingTotalEl.textContent = remaining;
+
+      // 상단 수량 배지 렌더링
+      statusBadgesEl.innerHTML = '';
+      Object.keys(PRIZES).forEach(rank => {
+        const cfg = PRIZES[rank];
+        const left = tickets.filter(t => t.rank === rank && !t.opened).length;
+        const div = document.createElement('div');
+        div.className = `flex items-center justify-between px-2 py-1 rounded-2xl border bg-white/90 text-xs sm:text-sm ${left === 0 ? 'opacity-45' : 'shadow-sm border-sky-100'}`;
+        div.innerHTML = `
+          <span class="font-jua text-[11px] sm:text-xs px-1.5 py-0.5 rounded-full border ${cfg.badgeClass}">${cfg.label}</span>
+          <span class="font-jua text-slate-700">${left}<span class="text-[10px] text-slate-400">/${cfg.count}</span></span>
+        `;
+        statusBadgesEl.appendChild(div);
+      });
+
+      // 20장 티켓 렌더링
+      kujiGridEl.innerHTML = '';
+      tickets.forEach((ticket, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `kuji-ticket ${ticket.opened ? 'opened' : ''}`;
+        btn.setAttribute('aria-label', `${ticket.id}번 티켓`);
+
+        const numBadge = `<span class="absolute top-1 left-1 sm:top-1.5 sm:left-2 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/95 border border-sky-300 text-sky-700 font-jua text-[11px] sm:text-xs flex items-center justify-center shadow-sm z-10">${ticket.id}</span>`;
+
+        if (ticket.opened) {
+          const cfg = PRIZES[ticket.rank];
+          btn.innerHTML = `
+            ${numBadge}
+            <img src="ticket.jpg" alt="${ticket.id}번 개봉됨" class="ticket-img" />
+            <span class="absolute inset-0 flex items-center justify-center z-20">
+              <span class="font-jua text-xs sm:text-sm px-2.5 py-0.5 rounded-full border shadow-sm ${cfg.badgeClass}">${cfg.label}</span>
+            </span>
+          `;
+        } else {
+          btn.innerHTML = `
+            ${numBadge}
+            <img src="ticket.jpg" alt="${ticket.id}번 티켓" class="ticket-img" />
+          `;
+          btn.addEventListener('click', () => openModal(idx));
+        }
+
+        kujiGridEl.appendChild(btn);
+      });
+    }
+
+    function openModal(idx) {
+      if (tickets[idx].opened) return;
+      activeIndex = idx;
+      isTorn = false;
+
+      const cfg = PRIZES[tickets[idx].rank];
+      tearStage.classList.remove('torn');
+      confirmBtn.classList.add('hidden');
+      cancelBtn.classList.remove('hidden');
+
+      resultRankBadge.className = `font-jua text-2xl px-5 py-0.5 rounded-full border-2 shadow-sm mb-2 ${cfg.badgeClass}`;
+      resultRankBadge.textContent = cfg.label;
+      resultPrizeName.textContent = cfg.name;
+
+      resultImgBox.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = cfg.img;
+      img.alt = cfg.name;
+      img.className = 'w-full h-full object-contain drop-shadow-sm';
+      img.onerror = () => {
+        resultImgBox.innerHTML = `<span class="text-6xl sm:text-7xl">${cfg.emoji}</span>`;
+      };
+      resultImgBox.appendChild(img);
+
+      tearModal.classList.remove('hidden');
+      tearModal.classList.add('flex');
+    }
+
+    function performTear() {
+      if (isTorn || activeIndex === null) return;
+      isTorn = true;
+
+      const ticket = tickets[activeIndex];
+      ticket.opened = true;
+      saveState();
+
+      tearStage.classList.add('torn');
+      cancelBtn.classList.add('hidden');
+      confirmBtn.classList.remove('hidden');
+
+      if (ticket.rank === 'A' || ticket.rank === 'B' || ticket.rank === 'C') {
+        launchConfetti();
+      }
+    }
+
+    function closeModal() {
+      tearModal.classList.add('hidden');
+      tearModal.classList.remove('flex');
+      activeIndex = null;
+      render();
+    }
+
+    // 절취선 클릭 및 드래그 이벤트
+    tearLineZone.addEventListener('click', performTear);
+
+    tearLineZone.addEventListener('mousedown', e => {
+      if (isTorn) return;
+      isDragging = true;
+      dragStartX = e.clientX;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDragging || isTorn) return;
+      if (Math.abs(e.clientX - dragStartX) > 40) {
+        isDragging = false;
+        performTear();
+      }
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    tearLineZone.addEventListener('touchstart', e => {
+      if (isTorn) return;
+      isDragging = true;
+      dragStartX = e.touches[0].clientX;
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (!isDragging || isTorn) return;
+      if (Math.abs(e.touches[0].clientX - dragStartX) > 40) {
+        isDragging = false;
+        performTear();
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+
+    confirmBtn.addEventListener('click', closeModal);
+    cancelBtn.addEventListener('click', closeModal);
+
+    // 초기화 모달
+    resetBtn.addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+    resetCancelBtn.addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+    resetConfirmBtn.addEventListener('click', () => {
+      tickets = createPool();
+      saveState();
+      render();
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    });
+
+    // 파스텔 컨페티 애니메이션
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti() {
+      const colors = ['#ff9a9e', '#a1c4fd', '#d4fc79', '#ffecd2', '#f472b6', '#7dd3fc', '#fde047'];
+      particles = Array.from({ length: 85 }, () => ({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+        vx: (Math.random() - 0.5) * 14,
+        vy: (Math.random() - 0.85) * 14,
+        size: Math.random() * 8 + 5,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        rotSpeed: (Math.random() - 0.5) * 10,
+        life: 1
+      }));
+      if (animId) cancelAnimationFrame(animId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.32;
+        p.rot += p.rotSpeed;
+        p.life -= 0.014;
+        if (p.life > 0) {
+          alive = true;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        }
+      });
+      if (alive) {
+        animId = requestAnimationFrame(animateConfetti);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    window.onload = () => {
+      loadState();
+      render();
+    };
+  </script>
+</body>
+</html>
