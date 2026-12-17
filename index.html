@@ -114,13 +114,13 @@
     }
 
     .tear-half-top {
-      clip-path: inset(0 0 50% 0);
-      transform-origin: bottom left;
+      transform-origin: center center;
+      z-index: 12;
     }
 
     .tear-half-bottom {
-      clip-path: inset(50% 0 0 0);
-      transform-origin: top right;
+      transform-origin: center center;
+      z-index: 11;
     }
 
     .tear-half svg {
@@ -129,14 +129,19 @@
       filter: drop-shadow(0 8px 16px rgba(155, 203, 232, 0.38));
     }
 
-    /* 개봉 시 위/아래로 갈라지는 애니메이션 */
+    /* 개봉 시 완전한 하트 두 개가 위/아래로 벌어지는 애니메이션 */
     .tear-stage.torn .tear-half-top {
-      transform: translate(-110%, -35%) rotate(-20deg);
+      transform: translateY(-135px) rotate(-8deg) scale(0.9);
       opacity: 0;
     }
 
     .tear-stage.torn .tear-half-bottom {
-      transform: translate(110%, 35%) rotate(20deg);
+      transform: translateY(135px) rotate(8deg) scale(0.9);
+      opacity: 0;
+    }
+
+    .tear-stage.torn .tear-half-bottom {
+      transform: translateY(130px) rotate(6deg);
       opacity: 0;
     }
 
@@ -160,8 +165,8 @@
       left: 0;
       right: 0;
       top: 50%;
-      border-top: 3px dashed #ec4899;
-      opacity: 0.85;
+      border-top: 3px dashed #7BB6DC;
+      opacity: 0.9;
       pointer-events: none;
     }
 
@@ -247,6 +252,9 @@
         <span class="text-xs sm:text-sm font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
           남음 <span id="remaining-total" class="font-jua text-pink-500">20</span>/20
         </span>
+        <button id="sound-toggle-btn" type="button" aria-label="효과음 켜기/끄기" title="효과음 켜기/끄기" class="font-jua text-sm sm:text-base w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/90 border border-sky-200 text-sky-600 hover:bg-sky-50 active:scale-95 transition shadow-sm">
+          🔊
+        </button>
         <button id="reset-btn" class="font-jua text-xs sm:text-sm px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-green-100 to-sky-100 border border-green-200 text-emerald-700 hover:brightness-95 active:scale-95 transition">
           초기화
         </button>
@@ -275,11 +283,7 @@
           <p id="result-prize-name" class="font-jua text-lg sm:text-xl text-sky-700 text-center mt-1"></p>
         </div>
 
-        <!-- ticket.jpg 상단/하단 분할 이미지 -->
-        <div class="tear-half tear-half-top">
-          <img src="ticket.jpg" alt="치이카와 티켓 상단" />
-        </div>
-        <!-- 하늘색 하트 SVG 상단/하단 분할 이미지 -->
+        <!-- 완전한 하늘색 하트 SVG 두 개 (위/아래로 분리) -->
         <div class="tear-half tear-half-top" id="tear-heart-top"></div>
         <div class="tear-half tear-half-bottom" id="tear-heart-bottom"></div>
 
@@ -393,6 +397,191 @@
     const resetModal = document.getElementById('reset-modal');
     const resetCancelBtn = document.getElementById('reset-cancel-btn');
     const resetConfirmBtn = document.getElementById('reset-confirm-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+
+    // Web Audio API 효과음 설정 (외부 파일 없이 바로 작동)
+    let audioCtx = null;
+    let isMuted = false;
+
+    function getAudioCtx() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    // iOS Safari 등 모바일 브라우저 첫 터치/클릭 시 AudioContext 안전하게 해제
+    function unlockAudio() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        // iOS Safari 완전 잠금 해제를 위한 무음 버퍼 1프레임 재생
+        const buffer = ctx.createBuffer(1, 1, 22050);
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+      } catch (e) {}
+    }
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('click', unlockAudio, { passive: true });
+
+    soundToggleBtn.addEventListener('click', () => {
+      unlockAudio();
+      isMuted = !isMuted;
+      soundToggleBtn.textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) {
+        playPopSound();
+        playResultSound('D');
+      }
+    });
+
+    // 1) 티켓 클릭 시 귀엽고 분명한 팝 사운드
+    function playPopSound() {
+      if (isMuted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.09);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    // 2) 티켓 개봉 시 반짝이는 "뾰로롱~" 상승 하프/벨 차임 효과음
+    function playTearSound() {
+      if (isMuted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // 맑고 영롱한 상승 음계 (C6, E6, G6, B6, C7, E7, G7)
+      const sparkleNotes = [1046.5, 1318.51, 1567.98, 1975.53, 2093.0, 2637.02, 3135.96];
+
+      sparkleNotes.forEach((freq, i) => {
+        const start = now + i * 0.048;
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        // 부드러운 sine 기본음 + 은은한 triangle 배음으로 반짝임 표현
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, start);
+
+        const peak = 0.28 - i * 0.018;
+        const duration = 0.38 + i * 0.04;
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(Math.max(0.14, peak), start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+        osc.connect(gain);
+        overtone.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(start);
+        overtone.start(start);
+        osc.stop(start + duration + 0.03);
+        overtone.stop(start + duration + 0.03);
+      });
+    }
+
+    // 3) 등급별 당첨 축하 아르페지오 / 차임 효과음
+    function playResultSound(rank) {
+      if (isMuted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const baseTime = ctx.currentTime + 0.28;
+
+      let notes = [];
+      if (rank === 'A') {
+        // A상: 반짝이고 벅찬 축하 팡파르
+        notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+      } else if (rank === 'B' || rank === 'C') {
+        // B, C상: 경쾌하고 기분 좋은 아르페지오
+        notes = [523.25, 659.25, 783.99, 1046.5];
+      } else {
+        // D상: 귀엽고 부드러운 2음 차임
+        notes = [659.25, 880.0];
+      }
+
+      notes.forEach((freq, i) => {
+        const start = baseTime + i * (rank === 'A' ? 0.075 : 0.09);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = rank === 'A' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        const vol = rank === 'D' ? 0.22 : 0.28;
+        const dur = i === notes.length - 1 ? 0.52 : 0.28;
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.03);
+      });
+    }
+
+    // 3) 등급별 당첨 축하 아르페지오 / 차임 효과음
+    function playResultSound(rank) {
+      if (isMuted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const baseTime = ctx.currentTime + 0.18;
+
+      let notes = [];
+      if (rank === 'A') {
+        // A상: 반짝이고 벅찬 축하 팡파르
+        notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+      } else if (rank === 'B' || rank === 'C') {
+        // B, C상: 경쾌하고 기분 좋은 아르페지오
+        notes = [523.25, 659.25, 783.99, 1046.5];
+      } else {
+        // D상: 귀엽고 부드러운 2음 차임
+        notes = [659.25, 880.0];
+      }
+
+      notes.forEach((freq, i) => {
+        const start = baseTime + i * (rank === 'A' ? 0.07 : 0.085);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = rank === 'A' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        const vol = rank === 'D' ? 0.12 : 0.16;
+        const dur = i === notes.length - 1 ? 0.48 : 0.24;
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(vol, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      });
+    }
 
     function shuffle(arr) {
       const a = [...arr];
@@ -486,6 +675,7 @@
 
     function openModal(idx) {
       if (tickets[idx].opened) return;
+      playPopSound();
       activeIndex = idx;
       isTorn = false;
 
@@ -514,11 +704,15 @@
 
     function performTear() {
       if (isTorn || activeIndex === null) return;
+      unlockAudio();
       isTorn = true;
 
       const ticket = tickets[activeIndex];
       ticket.opened = true;
       saveState();
+
+      playTearSound();
+      playResultSound(ticket.rank);
 
       tearStage.classList.add('torn');
       cancelBtn.classList.add('hidden');
